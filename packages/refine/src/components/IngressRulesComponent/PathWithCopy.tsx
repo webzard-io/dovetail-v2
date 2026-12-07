@@ -32,7 +32,7 @@ const PathTextStyle = css`
 
 const PathCopyStyle = css`
   flex: 0 0 16px;
-  margin-left: auto;
+  margin-left: 4px;
 `;
 
 export const PathWithCopy: React.FC<Props> = ({ value, children }) => {
