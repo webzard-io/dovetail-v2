@@ -1,5 +1,5 @@
 import { Unstructured } from 'k8s-api-provider';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import usePathMap from 'src/hooks/usePathMap';
 import { getCommonErrors } from 'src/utils/error';
@@ -83,24 +83,51 @@ export const useRefineForm = (props: {
     ...formConfig?.useFormProps,
   });
 
-  // set request error message
+  const mutationError = result.refineCore.mutationResult.error;
+  const handledErrorRef = useRef<typeof mutationError>();
+
+  // 每个请求错误只处理一次：自己读取响应体后 bodyUsed 也会变为 true，
+  // 若依赖 bodyUsed 判断，会在重渲染时用 statusText 覆盖已解析出的详细错误
   useEffect(() => {
-    const response = result.refineCore.mutationResult.error?.response;
-    const message = result.refineCore.mutationResult.error?.message;
-    if (response && !response?.bodyUsed) {
-      response.json?.().then((body: ErrorBody) => {
+    if (!mutationError || handledErrorRef.current === mutationError) {
+      return;
+    }
+
+    handledErrorRef.current = mutationError;
+
+    const { response, message } = mutationError;
+    const showMessage = () => {
+      if (message) {
+        setResponseErrorMsgs([message]);
+      }
+    };
+
+    // 响应体已被其他逻辑（如 409 重试）读取，或没有响应时，直接展示错误文案
+    if (!response?.json || response.bodyUsed) {
+      showMessage();
+      return;
+    }
+
+    response
+      .json()
+      .then((body: ErrorBody) => {
+        if (handledErrorRef.current !== mutationError) {
+          return;
+        }
+
         setResponseErrorMsgs(
           ([] as string[]).concat(
             formConfig?.formatError?.(body) || getCommonErrors(body, i18n)
           )
         );
+      })
+      .catch(() => {
+        if (handledErrorRef.current === mutationError) {
+          showMessage();
+        }
       });
-    } else if (message && responseErrorMsgs[0] !== message) {
-      setResponseErrorMsgs([message]);
-    }
+  }, [formConfig, i18n, mutationError]);
 
-  }, [formConfig, result, i18n, responseErrorMsgs]);
- 
   return {
     formResult: result,
     responseErrorMsgs,
