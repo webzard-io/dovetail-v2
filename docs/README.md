@@ -36,6 +36,7 @@ packages/refine/src/
 | [models.md](./models.md) | Model 继承体系、各资源 Model 的字段与方法、状态映射 |
 | [hooks-and-utils.md](./hooks-and-utils.md) | 所有 Hooks 的用途与参数、工具函数分类 |
 | [plugins-and-providers.md](./plugins-and-providers.md) | 插件系统、Router Provider、Context、类型定义、常量、i18n |
+| [publishing.md](./publishing.md) | npm Trusted Publishing 配置、发版流程与旧 token 清理 |
 
 ## 核心概念速查
 
