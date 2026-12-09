@@ -1,6 +1,11 @@
 {
   "name": "@dovetail-v2/refine",
   "version": "0.4.11",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/webzard-io/dovetail-v2.git",
+    "directory": "packages/refine"
+  },
   "type": "module",
   "files": [
     "dist",
