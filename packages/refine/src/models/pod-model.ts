@@ -69,12 +69,50 @@ export class PodModel extends WorkloadBaseModel {
     };
   }
 
+  /**
+   * 根据 Pod 和两级控制器 ownerReference 查找所属 Deployment。
+   *
+   * @param deployments 当前作用域内的 Deployment 模型列表
+   * @param replicaSets 当前作用域内的 ReplicaSet 模型列表
+   */
   getBelongToDeployment(deployments: DeploymentModel[], replicaSets: ReplicaSetModel[]) {
-    return deployments.find(deployment => {
-      return deployment.getReplicaSets(replicaSets).find(replicaSet => {
-        return replicaSet.pods.find(pod => pod.metadata.uid === this.metadata.uid);
-      });
-    });
+    const replicaSetOwner = this.metadata?.ownerReferences?.find(
+      ownerReference =>
+        ownerReference.apiVersion === 'apps/v1' &&
+        ownerReference.kind === 'ReplicaSet' &&
+        ownerReference.controller === true
+    );
+
+    if (!replicaSetOwner) {
+      return undefined;
+    }
+
+    const replicaSet = replicaSets.find(
+      item =>
+        item.metadata?.uid === replicaSetOwner.uid &&
+        item.metadata?.namespace === this.metadata?.namespace
+    );
+
+    if (!replicaSet) {
+      return undefined;
+    }
+
+    const deploymentOwner = replicaSet.metadata?.ownerReferences?.find(
+      ownerReference =>
+        ownerReference.apiVersion === 'apps/v1' &&
+        ownerReference.kind === 'Deployment' &&
+        ownerReference.controller === true
+    );
+
+    if (!deploymentOwner) {
+      return undefined;
+    }
+
+    return deployments.find(
+      deployment =>
+        deployment.metadata?.uid === deploymentOwner.uid &&
+        deployment.metadata?.namespace === replicaSet.metadata?.namespace
+    );
   }
 
   get imageNames() {
