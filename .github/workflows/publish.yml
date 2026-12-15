@@ -9,6 +9,9 @@ jobs:
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     strategy:
       matrix:
         node: [20]
@@ -29,17 +32,16 @@ jobs:
         run: cd packages/refine
       - name: Build
         run: cd packages/refine && yarn build 
-      - name: Write .npmrc
-        env:
-          NPM_TOKEN: ${{ secrets.MY_NPM_TOKEN }}
-        run: |
-          echo //registry.npmjs.org/:_authToken=$NPM_TOKEN > ~/.npmrc
+      - name: Setup publish node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Setup npm
+        run: npm install -g npm@11
       - name: Publish
         uses: nick-fields/retry@v2
         with:
           timeout_minutes: 10  # 设置超时时间，单位为分钟
           max_attempts: 3  # 设置最大重试次数
-          command: cd packages/refine && npm publish --tag legacy-0.3 --registry=https://registry.npmjs.org
-      - name: Clean .npmrc
-        if: always()
-        run: rm ~/.npmrc
+          command: cd packages/refine && npm publish --access public --tag legacy-0.3 --registry=https://registry.npmjs.org
