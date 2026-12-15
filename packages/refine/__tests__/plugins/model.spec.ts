@@ -7,7 +7,12 @@ import {
   WorkloadModel,
 } from '../../src/models';
 import { modelPlugin } from '../../src/plugins/model-plugin';
-import { RawDeploymentList, RawPodList, mockGlobalStore } from './mock';
+import {
+  RawDeploymentList,
+  RawPodList,
+  RawReplicaSetList,
+  mockGlobalStore,
+} from './mock';
 
 describe('PodModel', () => {
   modelPlugin.init(mockGlobalStore as any);
@@ -37,6 +42,31 @@ describe('PodModel', () => {
     expect(newDeploymentYaml.spec!.replicas).toEqual(5);
     expect((deploymentModel.spec as DeploymentSpec).replicas).toEqual(1);
     expect((deploymentModel._rawYaml.spec as DeploymentSpec).replicas).toEqual(1);
+  });
+});
+
+describe('ReplicaSetModel', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('processes lists and watch objects without loading related resources', async () => {
+    const getResource = jest.spyOn(mockGlobalStore, 'get');
+    const replicaSetList = await modelPlugin.processData(
+      RawReplicaSetList as UnstructuredList
+    );
+    const replicaSet = await modelPlugin.processItem({
+      ...RawReplicaSetList.items[0],
+      apiVersion: 'apps/v1',
+      kind: 'ReplicaSet',
+    });
+
+    expect(getResource).not.toHaveBeenCalled();
+    for (const model of [replicaSetList.items[0], replicaSet]) {
+      expect(model).toBeInstanceOf(ReplicaSetModel);
+      expect(model.restore()).toMatchObject(RawReplicaSetList.items[0]);
+      expect(model.metadata.uid).toBe(RawReplicaSetList.items[0].metadata?.uid);
+    }
   });
 });
 
@@ -103,8 +133,7 @@ describe('PodModel.getBelongToDeployment', () => {
     jest.restoreAllMocks();
   });
 
-  it('returns the complete deployment even when replica set pods are not initialized', () => {
-    expect(replicaSet.pods).toEqual([]);
+  it('returns the complete deployment from controller references', () => {
     expect(pod.getBelongToDeployment([deployment], [replicaSet])).toBe(deployment);
     expect(deployment.spec?.template.spec?.nodeName).toBe('node');
   });
@@ -135,7 +164,6 @@ describe('PodModel.getBelongToDeployment', () => {
       },
       mockGlobalStore
     );
-    ordinaryReplicaSet.pods = [pod];
     pod.metadata.ownerReferences!.unshift({
       ...replicaSetOwner,
       uid: 'ordinary-replicaset',
@@ -159,7 +187,6 @@ describe('PodModel.getBelongToDeployment', () => {
     'rejects a ReplicaSet owner with controller=%s',
     controller => {
       pod.metadata.ownerReferences![0].controller = controller;
-      replicaSet.pods = [pod];
       expect(pod.getBelongToDeployment([deployment], [replicaSet])).toBeUndefined();
     }
   );
@@ -168,7 +195,6 @@ describe('PodModel.getBelongToDeployment', () => {
     'rejects a Deployment owner with controller=%s',
     controller => {
       replicaSet.metadata.ownerReferences![0].controller = controller;
-      replicaSet.pods = [pod];
       expect(pod.getBelongToDeployment([deployment], [replicaSet])).toBeUndefined();
     }
   );
